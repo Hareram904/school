@@ -8,9 +8,9 @@
   },
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "tsc",
+    "build": "prisma generate --generator backendClient && tsc",
     "start": "node dist/server.js",
-    "prisma:generate": "prisma generate"
+    "prisma:generate": "prisma generate --generator backendClient"
   },
   "dependencies": {
     "@clerk/backend": "^3.39.0",
