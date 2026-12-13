@@ -1,0 +1,281 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+generator backendClient {
+  provider = "prisma-client-js"
+  output   = "../../backend/node_modules/.prisma/client"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum UserRole {
+  SCHOOL_ADMIN
+  TEACHER
+  STUDENT
+}
+
+enum AcademicYearStatus {
+  DRAFT
+  ACTIVE
+  COMPLETED
+}
+
+enum FeeRecurring {
+  WEEKLY
+  MONTHLY
+  YEARLY
+  ONE_TIME
+}
+
+model User {
+  id            String   @id @default(cuid())
+  clerkUserId   String?  @unique
+  email         String   @unique
+  fullName       String
+  avatarUrl      String?
+  isBlocked      Boolean  @default(false)
+  blockedReason  String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  roles          UserRoleAssignment[]
+  teacherProfile Teacher?
+  studentProfile Student?
+
+  @@index([email])
+  @@index([isBlocked])
+}
+
+model UserRoleAssignment {
+  id        String   @id @default(cuid())
+  userId    String
+  role      UserRole
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, role])
+  @@index([role])
+}
+
+model SchoolSetting {
+  id             String   @id @default("default")
+  name           String
+  regNo          String
+  province       String
+  district       String
+  localLevelType String
+  localLevelName String
+  wardNo         Int
+  streetAddress  String
+  googleMapsUrl  String?
+  emails         Json     @default("[]")
+  phones         Json     @default("[]")
+  whatsapps      Json     @default("[]")
+  clockFormat    String   @default("12h")
+  timezone       String   @default("Asia/Kathmandu")
+  currencyCode   String   @default("NPR")
+  currencySymbol String   @default("Rs.")
+  logoUrl        String?
+  signatureUrl   String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model AcademicYear {
+  id            String             @id @default(cuid())
+  label         String             @unique
+  bsYearLabel   String
+  bsStartDate   String
+  bsEndDate     String
+  startDate     DateTime
+  endDate       DateTime
+  status        AcademicYearStatus @default(DRAFT)
+  isBlocked     Boolean            @default(false)
+  blockedReason String?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  fees FeeStructure[]
+
+  @@index([status])
+  @@index([isBlocked])
+}
+
+model ClassSection {
+  id            String   @id @default(cuid())
+  name          String   @unique
+  description   String?
+  isBlocked     Boolean  @default(false)
+  blockedReason String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  classes  SchoolClass[]
+  students Student[]
+
+  @@index([isBlocked])
+}
+
+model SchoolClass {
+  id             String   @id @default(cuid())
+  name           String
+  code           String   @unique
+  sectionId      String
+  capacity       Int
+  classTeacherId String?
+  classMonitorId String?
+  isBlocked      Boolean  @default(false)
+  blockedReason  String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  section      ClassSection   @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  classTeacher Teacher?       @relation("ClassTeacher", fields: [classTeacherId], references: [id], onDelete: SetNull)
+  classMonitor Student?       @relation("ClassMonitor", fields: [classMonitorId], references: [id], onDelete: SetNull)
+  students     Student[]      @relation("ClassStudents")
+  subjects     ClassSubject[]
+  fees         FeeStructure[]
+
+  @@unique([name, sectionId])
+  @@index([sectionId])
+  @@index([isBlocked])
+}
+
+model Subject {
+  id            String   @id @default(cuid())
+  name          String
+  code          String   @unique
+  publication   String
+  subjectType   String   @default("Compulsory")
+  isBlocked     Boolean  @default(false)
+  blockedReason String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  classes  ClassSubject[]
+  teachers TeacherSubject[]
+
+  @@index([isBlocked])
+}
+
+model ClassSubject {
+  id        String   @id @default(cuid())
+  classId   String
+  subjectId String
+  createdAt DateTime @default(now())
+
+  schoolClass SchoolClass @relation(fields: [classId], references: [id], onDelete: Cascade)
+  subject     Subject     @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@unique([classId, subjectId])
+  @@index([subjectId])
+}
+
+model FeeStructure {
+  id             String       @id @default(cuid())
+  name           String
+  category       String       @default("Tuition")
+  classId        String
+  academicYearId String?
+  amount         Decimal      @db.Decimal(12, 2)
+  recurring      FeeRecurring @default(MONTHLY)
+  isBlocked      Boolean      @default(false)
+  blockedReason  String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  schoolClass  SchoolClass   @relation(fields: [classId], references: [id], onDelete: Restrict)
+  academicYear AcademicYear? @relation(fields: [academicYearId], references: [id], onDelete: SetNull)
+
+  @@index([classId])
+  @@index([academicYearId])
+  @@index([isBlocked])
+}
+
+model Student {
+  id                String   @id @default(cuid())
+  studentCode       String   @unique
+  rollNo            Int
+  fullName          String
+  classId           String
+  sectionId         String
+  address           String
+  parentName        String
+  parentRelation    String   @default("Father")
+  parentContact     String
+  photoUrl          String?
+  dobCertificateUrl String?
+  userId            String?  @unique
+  isBlocked         Boolean  @default(false)
+  blockedReason     String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  schoolClass      SchoolClass   @relation("ClassStudents", fields: [classId], references: [id], onDelete: Restrict)
+  section          ClassSection  @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  user             User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  monitoredClasses SchoolClass[] @relation("ClassMonitor")
+
+  @@unique([classId, sectionId, rollNo])
+  @@index([classId])
+  @@index([sectionId])
+  @@index([isBlocked])
+}
+
+model Teacher {
+  id            String   @id @default(cuid())
+  teacherCode   String   @unique
+  fullName      String
+  address       String
+  contact       String
+  email         String?
+  documentType  String   @default("Citizenship")
+  documentUrl   String?
+  userId        String?  @unique
+  isBlocked     Boolean  @default(false)
+  blockedReason String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user            User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  subjects        TeacherSubject[]
+  assignedClasses SchoolClass[]    @relation("ClassTeacher")
+
+  @@index([isBlocked])
+}
+
+model TeacherSubject {
+  id        String   @id @default(cuid())
+  teacherId String
+  subjectId String
+  createdAt DateTime @default(now())
+
+  teacher Teacher @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@unique([teacherId, subjectId])
+  @@index([subjectId])
+}
+
+model CustomDropdownOption {
+  id            String   @id @default(cuid())
+  category      String
+  label         String
+  value         String
+  sortOrder     Int      @default(0)
+  isSystem      Boolean  @default(false)
+  isBlocked     Boolean  @default(false)
+  blockedReason String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([category, value])
+  @@index([category, isBlocked])
+}
