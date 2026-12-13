@@ -1,7 +1,9 @@
 import { auth } from "@clerk/nextjs/server";
 import { NextRequest, NextResponse } from "next/server";
 
-const BACKEND_URL = process.env.BACKEND_API_URL || "http://localhost:5000";
+const BACKEND_URL = (
+  process.env.BACKEND_API_URL || "http://localhost:5000"
+).replace(/\/+$/, "");
 
 async function proxyRequest(
   req: NextRequest,
@@ -42,11 +44,19 @@ async function proxyRequest(
     });
 
     const resText = await backendRes.text();
+    const resContentType = backendRes.headers.get("content-type") || "";
+    if (!resContentType.includes("application/json")) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Backend returned non-JSON response (${backendRes.status}). Check BACKEND_API_URL and Vercel Deployment Protection.`,
+        },
+        { status: backendRes.status >= 400 ? backendRes.status : 502 }
+      );
+    }
+
     const responseHeaders = new Headers();
-    responseHeaders.set(
-      "content-type",
-      backendRes.headers.get("content-type") || "application/json"
-    );
+    responseHeaders.set("content-type", "application/json");
     const xCache = backendRes.headers.get("x-cache");
     if (xCache) responseHeaders.set("x-cache", xCache);
 

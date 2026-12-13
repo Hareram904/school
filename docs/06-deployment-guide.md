@@ -49,8 +49,16 @@ npx prisma migrate deploy
 
 ---
 
-## Step 3: Backend (`backend/`) — Deploy to Render or Railway
-Create a **Web Service** connected to your **same GitHub repository** (`scl`).
+## Step 3: Backend (`backend/`) — Deploy to Vercel, Render, or Railway
+Create a project connected to the **same GitHub repository** (`scl`).
+
+### Option A: Deploying `backend/` on Vercel (Serverless)
+- `backend/api/index.ts` and `backend/vercel.json` are included so Vercel routes all endpoints (`/health`, `/api/v1/*`) to the Express app.
+- **Root Directory**: `backend`
+- **Build Command**: `npm run build` *(runs `prisma generate --generator backendClient && tsc`)*
+- **Important**: Go to **Project Settings → Deployment Protection → Vercel Authentication** and set it to **Disabled** (otherwise `/api/proxy` from `frontend` gets redirected to Vercel's SSO login page!).
+
+### Option B: Deploying `backend/` on Render or Railway
 
 ### Service Settings (Render / Railway)
 - **Root Directory**: Leave blank (repo root) **or** set `backend`
